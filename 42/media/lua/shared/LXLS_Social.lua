@@ -135,7 +135,7 @@ local function tickDuet()
     local ready = {}
     for n = 0, 3 do
         local player = waiting(n)
-        if player and player:getJoypadBind() ~= -1 and isJoypadPressed(player:getJoypadBind(), Joypad.XButton) then
+        if player and player:getJoypadBind() ~= -1 and JoypadButton.X:isDown(player:getJoypadBind()) then
             player:getModData().WaitingDuet = false
         elseif player then
             for m = 0, 3 do

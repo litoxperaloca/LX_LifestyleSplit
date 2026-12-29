@@ -1,6 +1,6 @@
 # LX Lifestyle Split-Screen + Gamepad [B42]
 
-`Project Zomboid B42.21+` · `v1.1.0` · `CC0`
+`Project Zomboid B42.21+` · `v1.1.1` · `CC0`
 
 ## English
 

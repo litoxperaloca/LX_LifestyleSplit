@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.1.1
+
+### Fixed
+
+- Waiting for a duet with a gamepad: pressing X to start alone called a function the game does not have, so it raised an error instead of starting.
+
 ## v1.1.0
 
 ### Added
