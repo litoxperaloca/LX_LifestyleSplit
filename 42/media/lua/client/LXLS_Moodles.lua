@@ -105,3 +105,28 @@ function LXLS.moodleY(player)
     local _, top = LXLS.viewport(n)
     return top + 120
 end
+
+-- Con mouse el nombre y la descripcion salen al pasar por encima. Con mando se muestran unos segundos
+-- cuando el icono aparece o cambia, y todos mientras se tiene abierta la rueda del boton Back.
+local HINT_MS = 6000
+local hints = {} -- [num] = { player =, level = { [nombre] = nivel }, untilMs = { [nombre] = ms } }
+
+function LXLS.moodleHint(player, name)
+    local bind = player:getJoypadBind()
+    if bind == -1 then return false end
+    local n = LXLS.num(player)
+    local h = hints[n]
+    if h == nil or h.player ~= player then
+        h = { player = player, level = {}, untilMs = {} }
+        hints[n] = h
+    end
+    local moodle = player:getModData().LSMoodles[name]
+    local level, now = moodle and moodle.Level or 0, LXLS.now()
+    if h.level[name] ~= level then
+        h.level[name] = level
+        h.untilMs[name] = now + HINT_MS
+    end
+    if now < (h.untilMs[name] or 0) then return true end
+    local wheel = getPlayerBackButtonWheel and getPlayerBackButtonWheel(n)
+    return wheel ~= nil and wheel:isReallyVisible() == true
+end

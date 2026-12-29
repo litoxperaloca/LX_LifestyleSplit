@@ -1,138 +1,23 @@
 --[[
     LX_LifestyleSplit - nucleo (global LXLS)
 
-    1) Cargador de parches: cada archivo de este mod que vive en la MISMA ruta que uno de
-       Lifestyle: Hobbies lee el ORIGINAL instalado, aplica reemplazos literales verificados
-       y ejecuta el resultado en memoria. Nada del autor se redistribuye ni se pisa en disco.
-       Si Lifestyle cambia y un parche no encaja, ese parche se omite, se avisa en
-       console.txt y el resto sigue andando.
+    1) Los archivos de este mod que viven en la MISMA ruta que uno de Lifestyle: Hobbies leen el
+       ORIGINAL instalado, le aplican reemplazos literales verificados y lo ejecutan en memoria
+       (LXLS_Patch). Nada del autor se redistribuye ni se pisa en disco.
     2) "Turno" de un jugador: Lifestyle pregunta getPlayer() en todos lados. En pantalla
        dividida esa funcion devuelve al jugador 1 en los eventos por minuto y al ULTIMO en
-       OnTick y al dibujar. Aca se ejecuta el mismo codigo una vez por jugador, con
-       getPlayer() apuntando a quien corresponde mientras dura.
+       OnTick y al dibujar. Aca se ejecuta el mismo codigo una vez por jugador, y los archivos de
+       Lifestyle preguntan LXLS.player(), que mientras dura el turno devuelve a quien corresponde.
+       getPlayer() del juego no se toca: para los demas mods todo sigue igual.
+    3) Lo social entre jugadores de esta maquina: LXLS_Social.
 
     Con un solo jugador en la maquina todo toma el camino original.
 ]]
 
 LXLS = LXLS or {}
-LXLS.TARGET_MOD = "LifestyleHobbies"
-LXLS.TARGET_VERSION = "0.4.2.0"
-LXLS.VERSION = "1.0.0"
-LXLS.report = LXLS.report or {}
 
-local function log(text)
-    print("[LXLS] " .. tostring(text))
-end
-LXLS.log = log
-
--- =====================================================================
--- Cargador de parches de texto
--- =====================================================================
-
-local function readModFile(modId, rel)
-    local ok, reader = pcall(getModFileReader, modId, rel, false)
-    if not ok or not reader then return nil end
-    local lines = {}
-    local line = reader:readLine()
-    while line ~= nil do
-        lines[#lines + 1] = line
-        line = reader:readLine()
-    end
-    reader:close()
-    return table.concat(lines, "\n") .. "\n"
-end
-
-local function escapePattern(s)
-    return (string.gsub(s, "[%^%$%(%)%%%.%[%]%*%+%-%?]", function(c) return "%" .. c end))
-end
-
--- Reemplazo literal (sin patrones). Devuelve texto nuevo y cantidad de reemplazos.
-local function plainReplace(src, find, repl)
-    local pat = escapePattern(find)
-    local parts, pos, count = {}, 1, 0
-    while true do
-        local s, e = string.find(src, pat, pos)
-        if not s then break end
-        parts[#parts + 1] = string.sub(src, pos, s - 1)
-        parts[#parts + 1] = repl
-        pos = e + 1
-        count = count + 1
-    end
-    parts[#parts + 1] = string.sub(src, pos)
-    return table.concat(parts), count
-end
-
--- Aplica la lista. Los parches con el mismo `group` dependen entre si: entran todos o
--- ninguno, para no dejar un archivo a medio convertir si el original cambia.
-local function applyPatches(src, patches)
-    local text, applied, skipped = src, {}, {}
-    local done = {}
-    for index, p in ipairs(patches) do
-        if not done[index] then
-            local batch = { index }
-            if p.group then
-                for other = index + 1, #patches do
-                    if patches[other].group == p.group then batch[#batch + 1] = other end
-                end
-            end
-            local trial, problem = text, nil
-            for _, i in ipairs(batch) do
-                local q = patches[i]
-                local changed, n = plainReplace(trial, q.find, q.repl)
-                if n ~= (q.count or 1) then
-                    problem = q.id .. " (encontrado " .. n .. ", esperado " .. (q.count or 1) .. ")"
-                    break
-                end
-                trial = changed
-            end
-            for _, i in ipairs(batch) do
-                done[i] = true
-                if problem == nil then applied[#applied + 1] = patches[i].id end
-            end
-            if problem == nil then
-                text = trial
-            else
-                skipped[#skipped + 1] = (p.group and ("grupo " .. p.group .. ": ") or "") .. problem
-            end
-        end
-    end
-    return text, applied, skipped
-end
-
-LXLS._plainReplace = plainReplace -- expuestos para las pruebas
-LXLS._applyPatches = applyPatches
-
--- rel: ruta dentro de Lifestyle ("media/lua/client/LSMoodleManager.lua").
--- Devuelve lo mismo que devolveria el original: algunos archivos se cargan con require().
-function LXLS.Load(rel, patches)
-    local src = readModFile(LXLS.TARGET_MOD, rel)
-    if not src then
-        log("ERROR: no pude leer " .. rel .. " de " .. LXLS.TARGET_MOD
-            .. ". Lifestyle activo? (archivo NO cargado)")
-        return nil
-    end
-    local patched, applied, skipped = applyPatches(src, patches)
-    local chunk, err = loadstring(patched, "@Lifestyle/" .. rel)
-    if not chunk then
-        log("ERROR compilando " .. rel .. " parcheado: " .. tostring(err)
-            .. " -> uso el ORIGINAL sin parches")
-        applied = {}
-        chunk, err = loadstring(src, "@Lifestyle/" .. rel)
-        if not chunk then
-            log("ERROR compilando el original " .. rel .. ": " .. tostring(err))
-            return nil
-        end
-    end
-    LXLS.report[rel] = { applied = applied, skipped = skipped, total = #patches }
-    if #skipped > 0 then
-        log(rel .. ": " .. #applied .. "/" .. #patches .. " parches OK, OMITIDOS: "
-            .. table.concat(skipped, "; "))
-    else
-        log(rel .. ": " .. #applied .. "/" .. #patches .. " parches OK")
-    end
-    if LXLS.DRY_RUN then return nil end -- solo lo usan las pruebas offline
-    return chunk()
-end
+require("LXLS_Patch").install(LXLS, require("LXLS_Target"), "Load")
+local log = LXLS.log
 
 -- =====================================================================
 -- Jugadores y viewports
@@ -209,7 +94,10 @@ end
 local scopePlayer, scopeNum = nil, nil
 local secondary = false -- true mientras corre el segundo jugador (o los siguientes) de una vuelta
 
-local function scopedGetPlayer() return scopePlayer end
+-- Quien es "el jugador" para Lifestyle: el del turno, o el que diga el juego fuera de uno.
+function LXLS.player()
+    return scopePlayer or getPlayer()
+end
 
 -- Campos de tablas globales que Lifestyle comparte y tienen que ser de cada jugador
 -- (por ejemplo LSMoodHandler.PerMin, donde se acumula el animo de cada minuto). Fuera de
@@ -251,18 +139,16 @@ local function report(message, trace)
     LXLS.lastError = key
 end
 
--- Ejecuta fn(...) con getPlayer() = player. Si falla lo anota en console.txt y sigue: un
--- error de un jugador no puede dejar al otro sin su turno ni getPlayer() cambiado.
+-- Ejecuta fn(...) en el turno de player. Si falla lo anota en console.txt y sigue: un error de un
+-- jugador no puede dejar al otro sin el suyo.
 function LXLS.as(player, fn, ...)
     if player == nil then return fn(...) end
-    local prevPlayer, prevNum, prevGet = scopePlayer, scopeNum, getPlayer
+    local prevPlayer, prevNum = scopePlayer, scopeNum
     scopePlayer, scopeNum = player, LXLS.num(player)
-    getPlayer = scopedGetPlayer
     switchFields(scopeNum)
     local ok, a, b, c = pcall(fn, ...)
     if not ok then report(a, b) end
     scopePlayer, scopeNum = prevPlayer, prevNum
-    getPlayer = prevGet
     switchFields(prevNum or 0)
     if ok then return a, b, c end
     return nil
@@ -377,9 +263,12 @@ function LXLS.perPlayer(fn, opts)
 end
 
 -- Para eventos cuyo primer dato es el jugador que lo provoco (golpes, niveles, OnPlayerUpdate).
-function LXLS.owned(fn)
+-- name: ambicion a la que sirve. Quien no la usa se descarta aca, antes de armarle el turno: estos
+-- eventos saltan en cada cuadro y en cada golpe.
+function LXLS.owned(fn, name)
     return function(owner, ...)
         if scopePlayer ~= owner and LXLS.split() and LXLS.isLocal(owner) then
+            if name and not LXLS.using(owner, name) then return nil end
             return LXLS.as(owner, fn, owner, ...)
         end
         return fn(owner, ...)
@@ -389,7 +278,7 @@ end
 -- Para OnCreatePlayer(indice, jugador): el original ignoraba a quien se creaba.
 function LXLS.onCreate(fn)
     return function(index, player)
-        if player ~= nil and getPlayer() ~= player then
+        if player ~= nil and LXLS.player() ~= player then
             return LXLS.as(player, fn, index, player)
         end
         return fn(index, player)
@@ -658,11 +547,14 @@ if not (isServer and isServer()) then
     Events.OnTick.Add(function()
         if #pending > 0 then runPending() end
         if LXLS.tickMoodles then LXLS.tickMoodles() end
+        LXLS.tickSocial()
     end)
     -- Este archivo carga antes que los de Lifestyle, asi que corre primero en OnCreatePlayer.
     Events.OnCreatePlayer.Add(function(index, player)
         LXLS.forget(LXLS.num(player or index))
     end)
 end
+
+require "LXLS_Social"
 
 return LXLS

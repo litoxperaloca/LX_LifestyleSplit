@@ -89,7 +89,7 @@ local function build(window, n, spec, initialise, ...)
     if tight then view = { w = vw, h = vh } end
     local player = getSpecificPlayer(n)
     local ok, err, trace = true, nil, nil
-    if player and getPlayer() ~= player then
+    if player and LXLS.player() ~= player then
         local done = false
         LXLS.as(player, function(self, ...)
             initialise(self, ...)
@@ -235,19 +235,19 @@ local function drawFocus(window)
     window:drawRectBorderStatic(x - 2, y - 2, child:getWidth() + 4, child:getHeight() + 4, 0.6, 0.2, 1, 1)
 end
 
--- Metodos de mando para las ventanas que derivan de ISPanel, que no los trae.
-local PAD_METHODS = { "insertNewLineOfButtons", "insertNewListOfButtons", "addJoypadButtonRows",
-    "clearJoypadButtonsList", "setISButtonForA", "setISButtonForB", "setISButtonForX", "setISButtonForY",
-    "getVisibleChildren", "getMinVisibleRow", "getMaxVisibleRow", "getPrevVisibleRow", "getNextVisibleRow",
-    "getClosestChildOnRow", "getClosestChild", "findNextNavigableChildX", "findNextNavigableChildY",
-    "findClosestNavigableChildAlongBounds", "getJoypadFocus", "setJoypadFocus", "setJoypadFocusTopLeft", "restoreJoypadFocus",
-    "clearJoypadFocus", "isFocusOnControl", "getChildJoypadIndex", "getChildJoypadIndexY",
-    "getVisibleElements" }
+-- Las ventanas que derivan de ISPanel no saben de mando. Lo que ni ellas ni ISPanel tengan se lo piden a
+-- ISPanelJoypad: asi vale para cualquier metodo que el juego agregue o renombre.
+local function learnPad(class)
+    local parent = getmetatable(class) and getmetatable(class).__index or ISPanel
+    setmetatable(class, { __index = function(_, key)
+        local own = parent[key]
+        if own ~= nil then return own end
+        return ISPanelJoypad[key]
+    end })
+end
 
 local function wrapPad(class)
-    if class.insertNewListOfButtons == nil then
-        for _, name in ipairs(PAD_METHODS) do class[name] = ISPanelJoypad[name] end
-    end
+    if class.insertNewListOfButtons == nil then learnPad(class) end
     class.onGainJoypadFocus = function(self, joypadData)
         ISUIElement.onGainJoypadFocus(self, joypadData)
         if #self.joypadButtonsY == 0 then return end

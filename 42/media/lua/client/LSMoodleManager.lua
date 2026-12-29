@@ -1,7 +1,7 @@
 -- LX_LifestyleSplit: lee el ORIGINAL de Lifestyle: Hobbies instalado
 -- (media/lua/client/LSMoodleManager.lua),
 -- le aplica estos parches en memoria y lo ejecuta. Si el original cambia y un parche no
--- encaja, se omite y se avisa en console.txt con el prefijo [LXLS].
+-- encaja, se omite y se avisa en pantalla y en console.txt.
 -- Generado por gen_lifestyle_split.py: no editar a mano.
 require "LXLS_Core"
 
@@ -148,5 +148,32 @@ LSMoodleManager.onGameStartLSGeneralMoodles = function(index, created)
 	local moodleProperties = require("Properties/MoodleProperties")
 	local player = created or getPlayer()
 ]=],
+    },
+    {
+        id = "detalle_con_mando",
+        group = "detalle",
+        count = 1,
+        find = [=[
+        if LSMoodleManager:isMouseOver() or isMouseOverFirstOrLast(]=],
+        repl = [=[
+        local lxlsHint = LXLS.moodleHint(player, moodleName)
+        if lxlsHint or LSMoodleManager:isMouseOver() or isMouseOverFirstOrLast(]=],
+    },
+    {
+        id = "belleza_solo_con_mouse",
+        group = "detalle",
+        count = 1,
+        find = [=[
+and not LSMoodleManager.BUIInstance then]=],
+        repl = [=[
+and not LSMoodleManager.BUIInstance and not lxlsHint then]=],
+    },
+    {
+        id = "el_jugador_del_turno",
+        count = "*",
+        find = [=[
+getPlayer()]=],
+        repl = [=[
+LXLS.player()]=],
     },
 })

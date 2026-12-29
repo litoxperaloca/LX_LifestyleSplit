@@ -1,5 +1,25 @@
 # Changelog
 
+## v1.1.0
+
+### Added
+
+- Couple dancing, group dancing, teaching and duets between the two local players, with Lifestyle's own animations and rules. In a duet, both start together when both are ready; X starts alone.
+- The player who plays an instrument or DJs is heard by the other one.
+- Mood icons with a gamepad: name and description for a few seconds when one changes, and for all of them while the Back button wheel is open.
+- A notice on screen when an update of Lifestyle changed something this mod patches.
+
+### Fixed
+
+- Keys pressed by one player stopped the other one's instrument, dance or DJ booth.
+- With player 2 at the DJ booth, the sounds came from the other player and player 1 did not hear it as DJ music.
+
+### Changed
+
+- The game's `getPlayer()` is no longer replaced while Lifestyle runs: only Lifestyle's own files ask for the current player in another way. Other mods are not affected.
+- Windows that did not know about gamepads now borrow from the game's own class instead of a copied list of functions.
+- Commando and The Professional: whoever does not use the ambition is ruled out before any work, on every frame and hit.
+
 ## v1.0.1
 
 - Fixed: a disco ball, dance floor or jukebox whose area had been unloaded gave an error every time Lifestyle went through its list. Objects that are no longer on the map are now skipped.
