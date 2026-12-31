@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.1.2
+
+### Fixed
+
+- Creating a new character after dying: Lifestyle's once-a-minute check could run a couple of frames before the game builds that player's inventory windows, raising `attempted index: inventoryPane of non-table: null` and skipping the rest of that minute. It now leaves the item tooltips for the next minute and goes on.
+
 ## v1.1.1
 
 ### Fixed

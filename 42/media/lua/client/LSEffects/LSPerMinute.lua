@@ -19,6 +19,17 @@ LXLS.scopeField(LSMoodHandler, "PerHour", function() return {} end)
 Events.EveryOneMinute.Add(LXLS.perPlayer(LSEveryMinute, { later = true }));]=],
     },
     {
+        id = "minuto_sin_inventario",
+        count = 1,
+        find = [=[
+    for i,v in ipairs(getPlayerInventory(playerNum).inventoryPane.inventoryPage.backpacks) do
+]=],
+        repl = [=[
+	if not getPlayerInventory(playerNum) or not getPlayerLoot(playerNum) then return; end -- LXLS: personaje recien creado
+    for i,v in ipairs(getPlayerInventory(playerNum).inventoryPane.inventoryPage.backpacks) do
+]=],
+    },
+    {
         id = "el_jugador_del_turno",
         count = "*",
         find = [=[
